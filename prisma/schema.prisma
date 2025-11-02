@@ -1,11 +1,16 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
 model User {
-  id String @id @unique default(cuid())
+  id String @id @default(cuid())
+  email String @unique
   passwordHash String
   handle String @unique
   displayName String?
@@ -23,8 +28,6 @@ model User {
 
   // refresh tokens
   refreshTokens RefreshToken[]
-
-  friends User[] @relation("UserFriends")
 
   sentRequests Friendship[] @relation("RequestSender")
   receivedRequests Friendship[] @relation("RequestReceiver")
@@ -56,7 +59,7 @@ enum FriendshipStatus {
 }
 
 model BlockedUser {
-  id String @id default(cuid())
+  id String @id @default(cuid())
 
   blockerId String
   blocker User @relation("BlockingUser", fields: [blockerId], references: [id], onDelete: Cascade)
@@ -82,9 +85,9 @@ model RefreshToken {
 
 model Server {
   id String @id @default(cuid())
-  users String[] @default()
-  channels String[] @default()
-  permissions Permission[] @default([])
+  users String[]
+  channels String[]
+  permissions Permission[]
   iconUrl String?
   serverIp String
   port Int
@@ -92,15 +95,7 @@ model Server {
 }
 
 model Permission {
-
-}
-
-generator client {
-  provider = "prisma-client-js"
-  output   = "../src/generated/prisma"
-}
-
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  id String @id @default(cuid())
+  serverId String
+  server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
 }
