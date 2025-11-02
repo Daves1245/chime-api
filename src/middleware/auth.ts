@@ -1,21 +1,24 @@
 import { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { AuthRequest, AuthPayload } from '@types/auth';
+import { AuthRequest, AuthPayload } from '../types/auth';
 
 export const authenticateToken = (req: AuthRequest, res: Response,
-    next: NextFunction) => {
+    next: NextFunction): void => {
         const authHeader = req.headers.authorization;
         const token = authHeader?.split(' ')[1];
 
         if (!token) {
-            return res.status(401).json({ error: 'Access token required'});
+            res.status(401).json({ error: 'Access token required'});
+            return;
         }
-        jwt.verify(token, process.env.JWT_ACCESS_SECRET!, (err, decoded) => {
+        jwt.verify(token, process.env.JWT_ACCESS_SECRET!, (err: any, decoded: any) => {
             if (err) {
                 if (err.name == 'TokenExpiredError') {
-                    return res.status(401).json({ error: 'Token expired', code: 'TOKEN_EXPIRED'});
+                    res.status(401).json({ error: 'Token expired', code: 'TOKEN_EXPIRED'});
+                    return;
                 }
-                return res.status(403).json({error: 'Invalid Token'});
+                res.status(403).json({error: 'Invalid Token'});
+                return;
             }
             req.user = decoded as AuthPayload;
             next();
