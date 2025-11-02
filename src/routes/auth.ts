@@ -4,6 +4,7 @@ import { validateRegistration, validateLogin } from '../middleware/validation';
 import { authenticateToken } from '../middleware/auth';
 import * as authService from '../services/authService';
 import { RegisterDTO, LoginDTO, AuthRequest } from '../types/auth';
+import jwt from 'jsonwebtoken';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -73,10 +74,51 @@ router.post('/login', validateLogin, async (req: any, res: any) => {
     }
 });
 
-router.post('/refresh', async (req, res) => {
 
+
+router.post('/refresh', async (req: any, res: any) => {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+        return res.status(401).json({ error: 'Refresh token is required'});
+    }
+
+    try {
+        const storedToken = await prisma.refreshToken.findUnique({
+            where: {token: refreshToken}
+        });
+
+        if (!storedToken || storedToken.expiresAt < new Date()) {
+            return res.status(403).json({ error: 'Invalid or expired token'});
+        }
+
+        jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET!, async (error: any, decoded: any) => {
+            if (error) {
+                return res.status(403).json({ error: 'Invalid refresh token'});
+            }
+
+            const user = await prisma.user.findUnique({ where: {id: decoded.userId }})
+            if (!user) {
+                return res.status(403).json({ error: 'User not found'});
+            }
+
+            await authService.revokeRefreshToken(refreshToken);
+            const { accessToken, refreshToken: newRefreshToken } = authService.generateTokens(user.id, user.email, user.handle);
+
+            await authService.storeRefreshToken(user.id, newRefreshToken);
+            res.json({ accessToken, refreshToken: newRefreshToken });
+        });
+    } catch (error) {
+        console.log(`Error refreshing token: {error}`);
+        return res.status(500).json({error: `Internal server error`});
+    }
 });
 
-router.post('/logout', authenticateToken, async (req: AuthRequest, res: Response) => {
-
+router.post('/logout', authenticateToken, async (req: any, res: any) => {
+    const { refreshToken } = req.body;
+    if (refreshToken) {
+        await authService.revokeRefreshToken(refreshToken);
+    }
+    res.json({message: 'Logged out successfully'});
 });
+
+export default router;
