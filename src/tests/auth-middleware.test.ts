@@ -76,27 +76,25 @@ describe('Authentication Middleware', () => {
       expect(nextFunction).not.toHaveBeenCalled();
     });
 
-    it('should return 403 with invalid token', () => {
+    it('should return 403 with invalid token', (done) => {
       mockRequest.headers = {
         authorization: 'Bearer invalid-token'
       };
+
+      mockResponse.json = jest.fn((data) => {
+        expect(mockResponse.status).toHaveBeenCalledWith(403);
+        expect(data).toHaveProperty('error');
+        expect(nextFunction).not.toHaveBeenCalled();
+        done();
+        return mockResponse as Response;
+      });
 
       authenticateToken(
         mockRequest as AuthRequest,
         mockResponse as Response,
         nextFunction
       );
-
-      setTimeout(() => {
-        expect(mockResponse.status).toHaveBeenCalledWith(403);
-        expect(mockResponse.json).toHaveBeenCalledWith(
-          expect.objectContaining({ error: expect.any(String) })
-        );
-        expect(nextFunction).not.toHaveBeenCalled();
-      }, 100);
-    });
-
-    it('should return 401 with expired token', () => {
+    });    it('should return 401 with expired token', (done) => {
       const payload = { userId: '123', email: 'test@example.com', handle: 'testuser' };
       const token = jwt.sign(payload, process.env.JWT_ACCESS_SECRET!, { expiresIn: '-1s' });
 
@@ -104,22 +102,20 @@ describe('Authentication Middleware', () => {
         authorization: `Bearer ${token}`
       };
 
+      mockResponse.json = jest.fn((data) => {
+        expect(mockResponse.status).toHaveBeenCalledWith(401);
+        expect(data).toHaveProperty('error');
+        expect(data).toHaveProperty('code', 'TOKEN_EXPIRED');
+        expect(nextFunction).not.toHaveBeenCalled();
+        done();
+        return mockResponse as Response;
+      });
+
       authenticateToken(
         mockRequest as AuthRequest,
         mockResponse as Response,
         nextFunction
       );
-
-      setTimeout(() => {
-        expect(mockResponse.status).toHaveBeenCalledWith(401);
-        expect(mockResponse.json).toHaveBeenCalledWith(
-          expect.objectContaining({
-            error: expect.stringContaining('expired'),
-            code: 'TOKEN_EXPIRED'
-          })
-        );
-        expect(nextFunction).not.toHaveBeenCalled();
-      }, 100);
     });
 
     it('should extract user data from valid token', () => {
