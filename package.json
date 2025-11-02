@@ -16,6 +16,7 @@
   "dependencies": {
     "@prisma/client": "^6.13.0",
     "@types/pg": "^8.15.2",
+    "bcrypt": "^6.0.0",
     "cassandra-driver": "^4.8.0",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",

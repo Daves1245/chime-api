@@ -71,7 +71,7 @@ router.post('/login', validateLogin, async (req: Request, res: Response): Promis
         });
     } catch (error) {
         console.log(`Error logging in: {error}`);
-        res.status(500).json({ error: 'Interval server error'});
+        res.status(500).json({ error: 'Internal server error'});
     }
 });
 
@@ -114,7 +114,7 @@ router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
         });
     } catch (error) {
         console.log(`Error refreshing token: {error}`);
-        res.status(500).json({error: `Internal server error`});
+        res.status(500).json({error: 'Internal server error'});
     }
 });
 
