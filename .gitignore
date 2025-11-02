@@ -10,3 +10,11 @@ dist/
 # Logs
 logs/
 *.log
+
+/src/generated/prisma
+
+# vim files
+*.swp
+*.swo
+*.swn
+*.swm

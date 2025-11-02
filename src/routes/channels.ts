@@ -56,13 +56,13 @@ router.post('/', async (req, res) => {
             'INSERT INTO channels (name, server_id) VALUES ($1, $2) RETURNING *',
             [name, server_id]
         );
-        
+
         // Update the server's channels array
         await query(
             'UPDATE servers SET channels = array_append(channels, $1) WHERE id = $2',
             [result.rows[0].id, server_id]
         );
-        
+
         res.status(201).json(result.rows[0]);
     } catch (error) {
         console.error('Error creating channel:', error);

@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+model User {
+  id String @id @unique default(cuid())
+  passwordHash String
+  handle String @unique
+  displayName String?
+  pfpUrl String?
+  inboxId String?
+  bio String?
+  status String @default("offline")
+
+  // Authentication tracking
+  emailVerified Boolean @default(false)
+  verificationToken String?
+  resetToken String?
+  resetTokenExpiry DateTime?
+  lastLogin DateTime?
+
+  // refresh tokens
+  refreshTokens RefreshToken[]
+
+  friends User[] @relation("UserFriends")
+
+  sentRequests Friendship[] @relation("RequestSender")
+  receivedRequests Friendship[] @relation("RequestReceiver")
+
+  // blocked users
+  blocking BlockedUser[] @relation("BlockingUser")
+  blockedBy BlockedUser[] @relation("BlockedUser")
+}
+
+model Friendship {
+  id String @id @default(cuid())
+
+  senderId String
+  sender User @relation("RequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  receiverId String
+  receiver User @relation("RequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  status FriendshipStatus @default(PENDING)
+
+  // we assume every user is already friends with themselves :)
+  @@unique([senderId, receiverId])
+  @@map("friendships")
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+model BlockedUser {
+  id String @id default(cuid())
+
+  blockerId String
+  blocker User @relation("BlockingUser", fields: [blockerId], references: [id], onDelete: Cascade)
+
+  blockedId String
+  blocked User @relation("BlockedUser", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  // users can't block themselves
+  @@unique([blockerId, blockedId])
+  @@map("blocked_users")
+}
+
+model RefreshToken {
+  id String @id @default(cuid())
+  token String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Server {
+  id String @id @default(cuid())
+  users String[] @default()
+  channels String[] @default()
+  permissions Permission[] @default([])
+  iconUrl String?
+  serverIp String
+  port Int
+  public Boolean @default(false)
+}
+
+model Permission {
+
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

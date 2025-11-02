@@ -11,16 +11,25 @@ describe('User Routes', () => {
     describe('GET /api/users', () => {
         it('should return empty array when no users exist', async () => {
             const response = await request(app).get('/api/users');
-            expect(response.status).toBe(200);
+
+            expect(response).toHaveStatusCode(200);
             expect(response.body).toEqual([]);
+            expect(Array.isArray(response.body)).toBe(true);
         });
 
         it('should return all users', async () => {
             const user = await createTestUser();
             const response = await request(app).get('/api/users');
-            expect(response.status).toBe(200);
+
+            expect(response).toHaveStatusCode(200);
             expect(response.body).toHaveLength(1);
+            expect(response.body[0]).toHaveValidId();
             expect(response.body[0].username).toBe(user.username);
+            expect(response.body[0]).toMatchUser({
+                username: user.username,
+                display_name: user.display_name,
+                avatar_url: user.avatar_url
+            });
         });
     });
 
@@ -36,10 +45,9 @@ describe('User Routes', () => {
                 .post('/api/users')
                 .send(userData);
 
-            expect(response.status).toBe(201);
-            expect(response.body.username).toBe(userData.username);
-            expect(response.body.display_name).toBe(userData.display_name);
-            expect(response.body.avatar_url).toBe(userData.avatar_url);
+            expect(response).toHaveStatusCode(201);
+            expect(response.body).toHaveValidId();
+            expect(response.body).toMatchUser(userData);
         });
 
         it('should fail when username is already taken', async () => {
@@ -57,7 +65,9 @@ describe('User Routes', () => {
                 .post('/api/users')
                 .send(userData);
 
-            expect(response.status).toBe(500);
+            expect(response).toHaveStatusCode(500);
+            expect(response.body).toHaveProperty('error');
+            expect(response.body.error).toContain('Username already exists');
         });
     });
 
@@ -65,14 +75,19 @@ describe('User Routes', () => {
         it('should return user by id', async () => {
             const user = await createTestUser();
             const response = await request(app).get(`/api/users/${user.id}`);
-            expect(response.status).toBe(200);
+
+            expect(response).toHaveStatusCode(200);
+            expect(response.body).toHaveValidId();
             expect(response.body.username).toBe(user.username);
         });
 
         it('should return 404 for non-existent user', async () => {
-            const response = await request(app)
-                .get('/api/users/00000000-0000-0000-0000-000000000000');
-            expect(response.status).toBe(404);
+            const nonExistentId = '00000000-0000-0000-0000-000000000000';
+            const response = await request(app).get(`/api/users/${nonExistentId}`);
+
+            expect(response).toHaveStatusCode(404);
+            expect(response.body).toHaveProperty('error');
+            expect(response.body.error).toBe('User not found');
         });
     });
 
@@ -89,17 +104,20 @@ describe('User Routes', () => {
                 .put(`/api/users/${user.id}`)
                 .send(updateData);
 
-            expect(response.status).toBe(200);
-            expect(response.body.username).toBe(updateData.username);
-            expect(response.body.display_name).toBe(updateData.display_name);
-            expect(response.body.avatar_url).toBe(updateData.avatar_url);
+            expect(response).toHaveStatusCode(200);
+            expect(response.body).toHaveValidId();
+            expect(response.body).toMatchUser(updateData);
         });
 
         it('should return 404 for non-existent user', async () => {
+            const nonExistentId = '00000000-0000-0000-0000-000000000000';
             const response = await request(app)
-                .put('/api/users/00000000-0000-0000-0000-000000000000')
+                .put(`/api/users/${nonExistentId}`)
                 .send({ username: 'test' });
-            expect(response.status).toBe(404);
+
+            expect(response).toHaveStatusCode(404);
+            expect(response.body).toHaveProperty('error');
+            expect(response.body.error).toBe('User not found');
         });
     });
 
@@ -107,16 +125,23 @@ describe('User Routes', () => {
         it('should delete user', async () => {
             const user = await createTestUser();
             const response = await request(app).delete(`/api/users/${user.id}`);
-            expect(response.status).toBe(200);
 
+            expect(response).toHaveStatusCode(200);
+            expect(response.body).toHaveProperty('message');
+            expect(response.body.message).toBe('User deleted successfully');
+
+            // Verify user is actually deleted
             const getResponse = await request(app).get(`/api/users/${user.id}`);
-            expect(getResponse.status).toBe(404);
+            expect(getResponse).toHaveStatusCode(404);
         });
 
         it('should return 404 for non-existent user', async () => {
-            const response = await request(app)
-                .delete('/api/users/00000000-0000-0000-0000-000000000000');
-            expect(response.status).toBe(404);
+            const nonExistentId = '00000000-0000-0000-0000-000000000000';
+            const response = await request(app).delete(`/api/users/${nonExistentId}`);
+
+            expect(response).toHaveStatusCode(404);
+            expect(response.body).toHaveProperty('error');
+            expect(response.body.error).toBe('User not found');
         });
     });
 });

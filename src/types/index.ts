@@ -19,3 +19,17 @@ export interface Channel {
     name: string;
     server_id: string;
 }
+
+// TODO how should DMs be handled. special case server between two
+// users with only one channel?
+
+export interface Message {
+    channelId: string;
+    channelName?: string; // Add optional channel name
+    messageId: string;
+    userId: string;
+    content: string;
+    createdAt: string;
+    editedAt: string | null;
+    metadata: Record<string, string>;
+}

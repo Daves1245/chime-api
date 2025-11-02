@@ -1,5 +1,4 @@
-import { Router } from 'express';
-import { query } from '../utils/db';
+import { Router } from 'express'; import { query } from '../utils/db';
 import { User } from '../types';
 
 const router = Router();

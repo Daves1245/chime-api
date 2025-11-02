@@ -17,7 +17,7 @@ export const createTestUser = async (data: Partial<User> = {}): Promise<User> =>
     const result = await pool.query<User>(
         'INSERT INTO users (username, display_name, avatar_url) VALUES ($1, $2, $3) RETURNING *',
         [
-            data.username || 'testuser',
+            data.username || 'test',
             data.display_name || 'Test User',
             data.avatar_url || 'https://example.com/avatar.jpg'
         ]

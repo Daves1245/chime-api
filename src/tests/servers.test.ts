@@ -49,9 +49,10 @@ describe('Server Routes', () => {
         it('should return server by id', async () => {
             const server = await createTestServer();
             console.log("Test server is: ", server);
+            console.log(`Server id is ${server.id}`);
             const response = await request(app).get(`/api/servers/${server.id}`);
             expect(response.status).toBe(200);
-            expect(response.body.name).toBe(server.name);
+            expect(response.body.id).toBe(server.id);
         });
 
         it('should return 404 for non-existent server', async () => {
