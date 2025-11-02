@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { PrismaClient } from '../generated/prisma';
 import { validateRegistration, validateLogin } from '../middleware/validation';
 import { authenticateToken } from '../middleware/auth';
@@ -9,7 +9,7 @@ import jwt from 'jsonwebtoken';
 const router = Router();
 const prisma = new PrismaClient();
 
-router.post('/register', validateRegistration, async (req: any, res: any) => {
+router.post('/register', validateRegistration, async (req: Request, res: Response): Promise<void> => {
     try {
         const { email, password, handle, displayName }: RegisterDTO = req.body;
 
@@ -19,10 +19,10 @@ router.post('/register', validateRegistration, async (req: any, res: any) => {
         });
 
         if (existing) {
-            // 409 is conflict - disagree about state (client claims this is a new user)
-            return res.status(409).json({
+            res.status(409).json({
                 error: existing.email == email ? 'A user with that email already exists' : 'A user with that handle already exists'
             });
+            return;
         }
 
         const passwordHash = await authService.hashPassword(password);
@@ -48,7 +48,7 @@ router.post('/register', validateRegistration, async (req: any, res: any) => {
     }
 });
 
-router.post('/login', validateLogin, async (req: any, res: any) => {
+router.post('/login', validateLogin, async (req: Request, res: Response): Promise<void> => {
     const { email, password }: LoginDTO = req.body;
     try {
         const user = await prisma.user.findUnique({
@@ -56,7 +56,8 @@ router.post('/login', validateLogin, async (req: any, res: any) => {
         });
 
         if (!user || !(await authService.verifyPassword(password, user.passwordHash))) {
-            return res.status(401).json({ error: 'Invalid credentials' });
+            res.status(401).json({ error: 'Invalid credentials' });
+            return;
         }
 
         const { accessToken, refreshToken } = authService.generateTokens(user.id, user.email, user.handle);
@@ -76,10 +77,11 @@ router.post('/login', validateLogin, async (req: any, res: any) => {
 
 
 
-router.post('/refresh', async (req: any, res: any) => {
+router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
     const { refreshToken } = req.body;
     if (!refreshToken) {
-        return res.status(401).json({ error: 'Refresh token is required'});
+        res.status(401).json({ error: 'Refresh token is required'});
+        return;
     }
 
     try {
@@ -88,17 +90,20 @@ router.post('/refresh', async (req: any, res: any) => {
         });
 
         if (!storedToken || storedToken.expiresAt < new Date()) {
-            return res.status(403).json({ error: 'Invalid or expired token'});
+            res.status(403).json({ error: 'Invalid or expired token'});
+            return;
         }
 
         jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET!, async (error: any, decoded: any) => {
             if (error) {
-                return res.status(403).json({ error: 'Invalid refresh token'});
+                res.status(403).json({ error: 'Invalid refresh token'});
+                return;
             }
 
             const user = await prisma.user.findUnique({ where: {id: decoded.userId }})
             if (!user) {
-                return res.status(403).json({ error: 'User not found'});
+                res.status(403).json({ error: 'User not found'});
+                return;
             }
 
             await authService.revokeRefreshToken(refreshToken);
@@ -109,11 +114,11 @@ router.post('/refresh', async (req: any, res: any) => {
         });
     } catch (error) {
         console.log(`Error refreshing token: {error}`);
-        return res.status(500).json({error: `Internal server error`});
+        res.status(500).json({error: `Internal server error`});
     }
 });
 
-router.post('/logout', authenticateToken, async (req: any, res: any) => {
+router.post('/logout', authenticateToken, async (req: AuthRequest, res: Response): Promise<void> => {
     const { refreshToken } = req.body;
     if (refreshToken) {
         await authService.revokeRefreshToken(refreshToken);
